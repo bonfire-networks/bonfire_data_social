@@ -66,16 +66,38 @@ defmodule Bonfire.Data.Social.FeedPublish.Migration do
   def migrate_feed_publish_feed_index(:down, opts),
     do: drop_if_exists(index(@feed_publish_table, [:feed_id], opts))
 
+  def migrate_feed_publish_feed_id_id_index(dir \\ direction(), opts \\ [])
+
+  def migrate_feed_publish_feed_id_id_index(:up, opts),
+    do:
+      create_if_not_exists(
+        index(@feed_publish_table, [:feed_id, :id], feed_id_id_index_opts(opts))
+      )
+
+  def migrate_feed_publish_feed_id_id_index(:down, opts),
+    do: drop_if_exists(index(@feed_publish_table, [:feed_id, :id], feed_id_id_index_opts(opts)))
+
+  def add_feed_publish_feed_id_id_index(opts \\ []),
+    do: migrate_feed_publish_feed_id_id_index(:up, opts)
+
+  def drop_feed_publish_feed_id_id_index(opts \\ []),
+    do: migrate_feed_publish_feed_id_id_index(:down, opts)
+
+  defp feed_id_id_index_opts(opts),
+    do: Keyword.put_new(opts, :name, :bonfire_data_social_feed_publish_feed_id_id_idx)
+
   defp mf(:up) do
     quote do
       Bonfire.Data.Social.FeedPublish.Migration.create_feed_publish_table()
 
       Bonfire.Data.Social.FeedPublish.Migration.migrate_feed_publish_feed_index()
+      Bonfire.Data.Social.FeedPublish.Migration.add_feed_publish_feed_id_id_index()
     end
   end
 
   defp mf(:down) do
     quote do
+      Bonfire.Data.Social.FeedPublish.Migration.drop_feed_publish_feed_id_id_index()
       Bonfire.Data.Social.FeedPublish.Migration.migrate_feed_publish_feed_index()
       Bonfire.Data.Social.FeedPublish.Migration.drop_feed_publish_table()
     end
