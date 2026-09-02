@@ -188,6 +188,29 @@ defmodule Bonfire.Data.Social.Replied.Migration do
     create_index_for_pointer(@table, :thread_id)
   end
 
+  @path_index "#{@table}_path_gin_index"
+
+  @doc """
+  GIN index on the materialized `path`, which `EctoMaterializedPath` queries with array containment (`path @> ?`) to load a thread's descendants.
+
+  Loading a thread ORs that containment with `thread_id` / `reply_to_id` lookups, and Postgres can only build a BitmapOr when every branch is indexable, so without this the btree indexes on the other two branches go unused too, and the whole thing becomes a sequential scan of the table
+  before ~24 joins and a per-row boundary check.
+  """
+  def add_replied_path_index do
+    concurrently =
+      if System.get_env("DB_MIGRATE_INDEXES_CONCURRENTLY") != "false",
+        do: "CONCURRENTLY",
+        else: ""
+
+    execute(
+      "CREATE INDEX #{concurrently} IF NOT EXISTS #{@path_index} ON #{@table} USING gin (path);"
+    )
+  end
+
+  def drop_replied_path_index do
+    execute("DROP INDEX IF EXISTS #{@path_index};")
+  end
+
   def add_generated_total_column do
     execute("ALTER TABLE #{@table} ADD COLUMN IF NOT EXISTS " <> @generated_total_column)
   end
