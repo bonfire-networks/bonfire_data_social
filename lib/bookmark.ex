@@ -20,10 +20,14 @@ defmodule Bonfire.Data.Social.Bookmark.Migration do
   @moduledoc false
   import Ecto.Migration
   import Needle.Migration
+  import Bonfire.Data.Edges.Edge.Migration
   import Bonfire.Data.Edges.EdgeTotal.Migration
   alias Bonfire.Data.Social.Bookmark
 
   def migrate_bookmark_view(), do: migrate_virtual(Bookmark)
+
+  def migrate_bookmark_unique_index(dir \\ direction()),
+    do: migrate_type_unique_index(dir, Bookmark)
 
   def migrate_bookmark_total_view(), do: migrate_edge_total_view(Bookmark)
 
@@ -31,11 +35,13 @@ defmodule Bonfire.Data.Social.Bookmark.Migration do
 
   def migrate_bookmark(:up) do
     migrate_bookmark_view()
+    migrate_bookmark_unique_index(:up)
     migrate_bookmark_total_view()
   end
 
   def migrate_bookmark(:down) do
     migrate_bookmark_total_view()
+    migrate_bookmark_unique_index(:down)
     migrate_bookmark_view()
   end
 end
