@@ -93,7 +93,25 @@ defmodule Bonfire.Data.Social.Replied.Migration do
     as $$
     declare
     begin
-      if (TG_OP = 'INSERT') then
+      -- An UPDATE that moves a reply (eg. under a parent that arrived after it) takes away what the OLD row counted, then counts the NEW row, as a delete followed by an insert would
+      if (TG_OP = 'DELETE' or TG_OP = 'UPDATE') then
+        -- Decrement the number of replies of the thing being replied to
+        update "#{@table}"
+          set direct_replies_count = direct_replies_count - 1
+          where id = OLD.reply_to_id;
+        -- Decrement the number of nested replies of the thread being replied to
+        update "#{@table}"
+          set nested_replies_count = nested_replies_count - 1
+          where id  = OLD.thread_id
+            and id != OLD.reply_to_id;
+        -- Decrement the number of nested replies of each of the parents in the reply tree path, except for the path ids that were already updated above
+        update "#{@table}"
+          set nested_replies_count = nested_replies_count - 1
+          where id  = ANY(OLD.path)
+            and id != OLD.reply_to_id
+            and id != OLD.thread_id;
+      end if;
+      if (TG_OP = 'INSERT' or TG_OP = 'UPDATE') then
         -- Increment the number of direct replies of the thing being replied to
         update "#{@table}"
           set direct_replies_count = direct_replies_count + 1
@@ -111,38 +129,36 @@ defmodule Bonfire.Data.Social.Replied.Migration do
             and id != NEW.id
             and id != NEW.reply_to_id
             and id != NEW.thread_id;
-        return NULL;
-      elsif (TG_OP = 'DELETE') then
-        -- Decrement the number of replies of the thing being replied to
-        update "#{@table}"
-          set direct_replies_count = direct_replies_count - 1
-          where id = OLD.reply_to_id;
-        -- Decrement the number of nested replies of the thread being replied to
-        update "#{@table}"
-          set nested_replies_count = nested_replies_count - 1
-          where id  = OLD.thread_id
-            and id != OLD.reply_to_id;
-        -- Decrement the number of nested replies of each of the parents in the reply tree path, except for the path ids that were already updated above
-        update "#{@table}"
-          set nested_replies_count = nested_replies_count - 1
-          where id  = ANY(OLD.path)
-            and id != OLD.reply_to_id
-            and id != OLD.thread_id;
-        return null;
       end if;
+      return NULL;
     end;
     $$;
     """
 
-  def create_trigger,
+  # only the columns the counts depend on, so the trigger's own updates of the counts don't fire it again
+  @trigger_events "insert or delete or update of reply_to_id, thread_id, path"
+
+  def create_trigger(events \\ @trigger_events),
     do: """
     create trigger "#{@table}_trigger"
-    after insert or delete on "#{@trigger_table}"
+    after #{events} on "#{@trigger_table}"
     for each row execute procedure "#{@table}_update"();
     """
 
   @drop_fun ~s[drop function if exists "#{@table}_update" CASCADE]
   @drop_trigger ~s[drop trigger if exists "#{@table}_trigger" ON "#{@trigger_table}"]
+
+  @doc "Recounts replies when a reply moves, by firing the trigger on updates too (see `create_fun/0`)."
+  def add_update_trigger do
+    Ecto.Migration.execute(create_fun())
+    Ecto.Migration.execute(@drop_trigger)
+    Ecto.Migration.execute(create_trigger())
+  end
+
+  def drop_update_trigger do
+    Ecto.Migration.execute(@drop_trigger)
+    Ecto.Migration.execute(create_trigger("insert or delete"))
+  end
 
   @generated_total_column "total_replies_count bigint GENERATED ALWAYS AS (direct_replies_count + nested_replies_count) STORED"
 
