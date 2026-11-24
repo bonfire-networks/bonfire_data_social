@@ -227,6 +227,26 @@ defmodule Bonfire.Data.Social.Replied.Migration do
     execute("DROP INDEX IF EXISTS #{@path_index};")
   end
 
+  @count_sort_index "#{@table}_total_replies_count_sort_index"
+
+  @doc """
+  Index in the order of a reply count sort (`desc_nulls_last` on `total_replies_count`), only over posts with replies, which are the only ones a reply-count feed lists. The feed can then walk it from the most replied and stop at the page limit, instead of sorting every post in the time window.
+  """
+  def add_count_sort_index do
+    concurrently =
+      if System.get_env("DB_MIGRATE_INDEXES_CONCURRENTLY") != "false",
+        do: "CONCURRENTLY",
+        else: ""
+
+    execute(
+      "CREATE INDEX #{concurrently} IF NOT EXISTS #{@count_sort_index} ON #{@table} (total_replies_count DESC NULLS LAST) WHERE total_replies_count > 0;"
+    )
+  end
+
+  def drop_count_sort_index do
+    execute("DROP INDEX IF EXISTS #{@count_sort_index};")
+  end
+
   def add_generated_total_column do
     execute("ALTER TABLE #{@table} ADD COLUMN IF NOT EXISTS " <> @generated_total_column)
   end
