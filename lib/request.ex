@@ -4,7 +4,6 @@ defmodule Bonfire.Data.Social.Request do
     table_id: "7NEEDPERM1SS10NT0D0TH1SN0W",
     source: "bonfire_data_social_request"
 
-  require Needle.Changesets
   alias Bonfire.Data.Social.Request
   alias Bonfire.Data.Edges.Edge
   alias Ecto.Changeset

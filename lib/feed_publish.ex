@@ -9,7 +9,6 @@ defmodule Bonfire.Data.Social.FeedPublish do
     otp_app: :bonfire_data_social,
     source: "bonfire_data_social_feed_publish"
 
-  require Needle.Changesets
   alias Needle.Pointer
   alias Bonfire.Data.Social.FeedPublish
   alias Ecto.Changeset
