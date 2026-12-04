@@ -136,6 +136,26 @@ defmodule Bonfire.Data.Social.Activity.Migration do
     drop_if_exists(index(@activity_table, [:verb_id], opts))
   end
 
+  def migrate_activity_feed_lookup_index(dir \\ direction(), opts \\ [])
+
+  def migrate_activity_feed_lookup_index(:up, opts),
+    do: create_if_not_exists(index(@activity_table, [:id], activity_feed_lookup_index_opts(opts)))
+
+  def migrate_activity_feed_lookup_index(:down, opts),
+    do: drop_if_exists(index(@activity_table, [:id], activity_feed_lookup_index_opts(opts)))
+
+  def add_activity_feed_lookup_index(opts \\ []),
+    do: migrate_activity_feed_lookup_index(:up, opts)
+
+  def drop_activity_feed_lookup_index(opts \\ []),
+    do: migrate_activity_feed_lookup_index(:down, opts)
+
+  defp activity_feed_lookup_index_opts(opts) do
+    opts
+    |> Keyword.put_new(:include, [:subject_id, :verb_id, :object_id])
+    |> Keyword.put_new(:name, :bonfire_data_social_activity_feed_lookup_idx)
+  end
+
   # migrate_activity/{0,1}
 
   defp mg(:up) do
@@ -144,11 +164,13 @@ defmodule Bonfire.Data.Social.Activity.Migration do
       unquote(make_activity_subject_index([]))
       unquote(make_activity_object_index([]))
       unquote(make_activity_verb_index([]))
+      Bonfire.Data.Social.Activity.Migration.add_activity_feed_lookup_index()
     end
   end
 
   defp mg(:down) do
     quote do
+      Bonfire.Data.Social.Activity.Migration.drop_activity_feed_lookup_index()
       Bonfire.Data.Social.Activity.Migration.drop_activity_verb_index()
       Bonfire.Data.Social.Activity.Migration.drop_activity_object_index()
       Bonfire.Data.Social.Activity.Migration.drop_activity_subject_index()
