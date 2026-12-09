@@ -44,8 +44,10 @@ defmodule Bonfire.Data.Social.Profile.Migration do
         Ecto.Migration.add(:summary, :text)
         Ecto.Migration.add(:website, :text)
         Ecto.Migration.add(:location, :text)
-        add_pointer(:icon_id, :strong, Bonfire.Files.Media)
-        add_pointer(:image_id, :strong, Bonfire.Files.Media)
+
+        # weak: deleting the avatar or banner media empties the field, it must not delete the profile
+        add_pointer(:icon_id, :weak, Bonfire.Files.Media)
+        add_pointer(:image_id, :weak, Bonfire.Files.Media)
         unquote_splicing(exprs)
       end
 
